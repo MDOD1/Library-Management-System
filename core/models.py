@@ -1,6 +1,31 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    PermissionsMixin,
+)
+from django.db import models
+from django.utils import timezone
+from .managers import UserManager
 
 
 # Create your models here.
-class User(AbstractUser):
-    pass
+class User(AbstractBaseUser, PermissionsMixin):
+    class UserGender(models.TextChoices):
+        MALE = "male", "Male"
+        FEMALE = "female", "Female"
+        OTHER = "other", "Other"
+
+    username = models.CharField(max_length=150, unique=True)
+    email = models.EmailField(unique=True)
+    phone = models.CharField(max_length=30)
+    address = models.TextField()
+    birth_date = models.DateField()
+    gender = models.CharField(max_length=30, choices=UserGender.choices)
+
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+    date_joined = models.DateTimeField(default=timezone.now)
+
+    USERNAME_FIELD = "username"
+    REQUIRED_FIELDS = ["email"]
+
+    objects = UserManager()

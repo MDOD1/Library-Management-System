@@ -1,13 +1,15 @@
 from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
+from safedelete.models import SafeDeleteModel
+from safedelete.config import SOFT_DELETE_CASCADE
 from uuid import uuid4
 from .validators import validate_isbn10, validate_isbn13, validate_rate_value_step
 
 # Create your models here.
 
 
-class Membership(models.Model):
+class Membership(SafeDeleteModel):
     name = models.CharField(max_length=30, unique=True)
     max_loans = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1)],
@@ -24,10 +26,15 @@ class Membership(models.Model):
     default = models.BooleanField(default=False)
 
 
-class Reader(models.Model):
+class Reader(SafeDeleteModel):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
+    )
+    membership = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        related_name="readers",
     )
     wallet = models.DecimalField(
         max_digits=10,
@@ -37,14 +44,9 @@ class Reader(models.Model):
             MinValueValidator(0),
         ],
     )
-    membership = models.ForeignKey(
-        Membership,
-        on_delete=models.PROTECT,
-        related_name="readers",
-    )
 
 
-class Employee(models.Model):
+class Employee(SafeDeleteModel):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -53,11 +55,13 @@ class Employee(models.Model):
     last_name = models.CharField(max_length=50)
 
 
-class Category(models.Model):
+class Category(SafeDeleteModel):
     name = models.CharField(max_length=50, unique=True)
 
 
-class Book(models.Model):
+class Book(SafeDeleteModel):
+    _safedelete_policy = SOFT_DELETE_CASCADE
+
     title = models.CharField(max_length=255)
     description = models.TextField()
     number_of_pages = models.PositiveSmallIntegerField(
@@ -96,7 +100,7 @@ class Book(models.Model):
     )
 
 
-class Author(models.Model):
+class Author(SafeDeleteModel):
     first_name = models.CharField(max_length=50)
     last_name = models.CharField(max_length=50)
     bio = models.TextField()
@@ -107,7 +111,7 @@ class Author(models.Model):
     )
 
 
-class BookAuthor(models.Model):
+class BookAuthor(SafeDeleteModel):
     book = models.ForeignKey(
         Book,
         on_delete=models.CASCADE,
@@ -191,7 +195,7 @@ class Favorite(models.Model):
         ]
 
 
-class Reservation(models.Model):
+class Reservation(SafeDeleteModel):
     class ReservationStatus(models.TextChoices):
         PENDING = "pending", "Pending"
         READY = "ready", "Ready"
@@ -201,7 +205,7 @@ class Reservation(models.Model):
 
     book = models.ForeignKey(
         Book,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="reservations",
     )
     reader = models.ForeignKey(
@@ -219,7 +223,9 @@ class Reservation(models.Model):
     )
 
 
-class Loan(models.Model):
+class Loan(SafeDeleteModel):
+    _safedelete_policy = SOFT_DELETE_CASCADE
+
     class LoanStatus(models.TextChoices):
         PENDING = "pending", "Pending"
         CHECKED_OUT = "checked out", "Checked out"
@@ -229,7 +235,7 @@ class Loan(models.Model):
 
     book = models.ForeignKey(
         Book,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="loans",
     )
     reader = models.ForeignKey(
@@ -249,7 +255,7 @@ class Loan(models.Model):
     )
 
 
-class Fine(models.Model):
+class Fine(SafeDeleteModel):
     loan = models.OneToOneField(
         Loan,
         on_delete=models.CASCADE,
@@ -288,7 +294,9 @@ class CartItem(models.Model):
         ]
 
 
-class Order(models.Model):
+class Order(SafeDeleteModel):
+    _safedelete_policy = SOFT_DELETE_CASCADE
+
     class OrderStatus(models.TextChoices):
         PENDING = "pending", "Pending"
         CANCELLED = "cancelled", "Cancelled"
@@ -307,7 +315,7 @@ class Order(models.Model):
     )
 
 
-class OrderItem(models.Model):
+class OrderItem(SafeDeleteModel):
     order = models.ForeignKey(
         Order,
         on_delete=models.CASCADE,

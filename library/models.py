@@ -2,7 +2,7 @@ from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 from safedelete.models import SafeDeleteModel
-from safedelete.config import SOFT_DELETE_CASCADE
+from safedelete.config import SOFT_DELETE_CASCADE, HARD_DELETE_NOCASCADE
 from uuid import uuid4
 from .validators import validate_isbn10, validate_isbn13, validate_rate_value_step
 
@@ -10,6 +10,8 @@ from .validators import validate_isbn10, validate_isbn13, validate_rate_value_st
 
 
 class Membership(SafeDeleteModel):
+    _safedelete_policy = HARD_DELETE_NOCASCADE
+
     name = models.CharField(max_length=30, unique=True)
     max_loans = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1)],
@@ -56,6 +58,8 @@ class Employee(SafeDeleteModel):
 
 
 class Category(SafeDeleteModel):
+    _safedelete_policy = HARD_DELETE_NOCASCADE
+
     name = models.CharField(max_length=50, unique=True)
 
 

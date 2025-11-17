@@ -4,6 +4,7 @@ from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from django.db import IntegrityError
+from django.db.models.aggregates import Count
 from django.contrib.auth.hashers import check_password
 from .serializers import (
     MembershipSerializer,
@@ -11,8 +12,9 @@ from .serializers import (
     ReaderUpdateSerializer,
     EmployeeSerializer,
     EmployeeUpdateSerializer,
+    CategorySerializer,
 )
-from .models import Membership, Reader, Employee
+from .models import Membership, Reader, Employee, Category
 
 # Create your views here.
 
@@ -161,3 +163,27 @@ class EmployeeViewSet(ModelViewSet):
         employee.user.delete()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CategoryViewSet(ModelViewSet):
+    serializer_class = CategorySerializer
+
+    def get_queryset(self):
+        queryset = Category.objects
+
+        if self.action in ["list", "get"]:
+            return (
+                queryset.prefetch_related("books")
+                .annotate(
+                    total_items=Count("books"),
+                )
+                .all()
+            )
+
+        return queryset.all()
+
+    def get_permissions(self):
+        if self.action in ["list", "retreive"]:
+            return [AllowAny()]
+
+        return [IsAdminUser()]

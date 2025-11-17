@@ -2,7 +2,7 @@ from django.db import transaction
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from core.serializers import UserCreateSerializer, UserUpdateSerializer
-from .models import Membership, Reader, Employee
+from .models import Membership, Reader, Employee, Category
 
 User = get_user_model()
 
@@ -112,3 +112,11 @@ class EmployeeUpdateSerializer(serializers.ModelSerializer):
             UserUpdateSerializer().update(instance.user, user_data)
 
         return super().update(instance, validated_data)
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    total_items = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Category
+        fields = ["id", "name", "total_items"]

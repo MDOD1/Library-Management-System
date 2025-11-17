@@ -5,8 +5,14 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from django.db import IntegrityError
 from django.contrib.auth.hashers import check_password
-from .serializers import MembershipSerializer, ReaderSerializer, ReaderUpdateSerializer
-from .models import Membership, Reader
+from .serializers import (
+    MembershipSerializer,
+    ReaderSerializer,
+    ReaderUpdateSerializer,
+    EmployeeSerializer,
+    EmployeeUpdateSerializer,
+)
+from .models import Membership, Reader, Employee
 
 # Create your views here.
 
@@ -57,13 +63,14 @@ class ReaderViewSet(ModelViewSet):
 
         return ReaderSerializer
 
-    def partial_update(self, request, *args, **kwargs):
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
         reader = self.get_object()
 
         serializer = ReaderUpdateSerializer(
             reader,
             data=request.data,
-            partial=True,
+            partial=partial,
         )
         serializer.is_valid(raise_exception=True)
         reader = serializer.save()
@@ -74,12 +81,11 @@ class ReaderViewSet(ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         reader = self.get_object()
-
         reader.user.delete()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    @action(detail=False, methods=["GET", "PATCH", "DELETE"])
+    @action(detail=False, methods=["GET", "PATCH", "PUT", "DELETE"])
     def me(self, request):
         reader = Reader.objects.get(user_id=request.user.id)
 
@@ -87,11 +93,13 @@ class ReaderViewSet(ModelViewSet):
             serialize = ReaderSerializer(reader)
 
             return Response(serialize.data)
-        elif request.method == "PATCH":
+        elif request.method in ["PATCH", "PUT"]:
+            partial = request.method == "PATCH"
+
             serializer = ReaderUpdateSerializer(
                 reader,
                 data=request.data,
-                partial=True,
+                partial=partial,
                 context={"request": self.request},
             )
             serializer.is_valid(raise_exception=True)
@@ -120,3 +128,36 @@ class ReaderViewSet(ModelViewSet):
             return Response(
                 status=status.HTTP_204_NO_CONTENT,
             )
+
+
+class EmployeeViewSet(ModelViewSet):
+    queryset = Employee.objects.all()
+    permission_classes = [IsAdminUser]
+
+    def get_serializer_class(self):
+        if self.action in ["update", "partial_update"]:
+            return EmployeeUpdateSerializer
+
+        return EmployeeSerializer
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
+        employee = self.get_object()
+
+        serializer = EmployeeUpdateSerializer(
+            employee,
+            data=request.data,
+            partial=partial,
+        )
+        serializer.is_valid(raise_exception=True)
+        employee = serializer.save()
+
+        serializer = EmployeeSerializer(employee)
+
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def destroy(self, request, *args, **kwargs):
+        employee = self.get_object()
+        employee.user.delete()
+
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -27,6 +27,9 @@ class Membership(SafeDeleteModel):
     cancel_expiration_limit = models.PositiveSmallIntegerField()
     default = models.BooleanField(default=False)
 
+    def __str__(self):
+        return self.name
+
 
 class Reader(SafeDeleteModel):
     user = models.OneToOneField(

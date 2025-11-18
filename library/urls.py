@@ -6,5 +6,6 @@ router.register("memberships", views.MembershipViewSet, basename="memberships")
 router.register("readers", views.ReaderViewSet, basename="readers")
 router.register("employees", views.EmployeeViewSet, basename="employees")
 router.register("categories", views.CategoryViewSet, basename="categories")
+router.register("authors", views.AuthorViewSet, basename="authors")
 
 urlpatterns = router.urls

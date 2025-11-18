@@ -2,7 +2,7 @@ from django.db import transaction
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from core.serializers import UserCreateSerializer, UserUpdateSerializer
-from .models import Membership, Reader, Employee, Category
+from .models import Membership, Reader, Employee, Category, Author
 
 User = get_user_model()
 
@@ -120,3 +120,9 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name", "total_items"]
+
+
+class AuthorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Author
+        fields = ["id", "first_name", "last_name", "bio", "image"]

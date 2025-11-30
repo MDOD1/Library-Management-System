@@ -3,7 +3,6 @@ from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
-from django.db import IntegrityError
 from django.db.models.aggregates import Count
 from django.contrib.auth.hashers import check_password
 from .serializers import (
@@ -36,15 +35,15 @@ class MembershipViewSet(ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        try:
-            self.perform_destroy(membership)
-        except IntegrityError:
+        if Reader.objects.filter(membership=membership).count() > 0:
             return Response(
                 {
-                    "detail": "Cannot delete: membership has associated readers.",
+                    "detail": "Membership cannot be deleted because it is associated with some readers."
                 },
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_405_METHOD_NOT_ALLOWED,
             )
+
+        self.perform_destroy(membership)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 

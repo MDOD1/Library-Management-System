@@ -4,15 +4,11 @@ from django.contrib.auth.models import (
 )
 from django.db import models
 from django.utils import timezone
-from safedelete.models import SafeDeleteModel
-from safedelete.config import SOFT_DELETE_CASCADE
 from .managers import UserManager
 
 
 # Create your models here.
-class User(AbstractBaseUser, PermissionsMixin, SafeDeleteModel):
-    _safedelete_policy = SOFT_DELETE_CASCADE
-
+class User(AbstractBaseUser, PermissionsMixin):
     class UserGender(models.TextChoices):
         MALE = "male", "Male"
         FEMALE = "female", "Female"

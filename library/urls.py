@@ -1,4 +1,4 @@
-from rest_framework.routers import DefaultRouter
+from rest_framework_nested.routers import DefaultRouter, NestedDefaultRouter
 from . import views
 
 router = DefaultRouter()
@@ -9,4 +9,7 @@ router.register("categories", views.CategoryViewSet, basename="categories")
 router.register("authors", views.AuthorViewSet, basename="authors")
 router.register("books", views.BookViewSet, basename="books")
 
-urlpatterns = router.urls
+book_router = NestedDefaultRouter(router, "books", lookup="book")
+book_router.register("reviews", views.ReviewViewSet, basename="book-reviews")
+
+urlpatterns = router.urls + book_router.urls

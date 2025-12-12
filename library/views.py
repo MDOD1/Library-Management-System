@@ -22,7 +22,9 @@ from .models import Membership, Reader, Employee, Category, Author, Book
 
 
 class MembershipViewSet(ModelViewSet):
-    queryset = Membership.objects.all()
+    queryset = Membership.objects.annotate(
+        total_members=Count("readers"),
+    ).all()
     serializer_class = MembershipSerializer
     permission_classes = [IsAdminUser]
 
@@ -173,11 +175,11 @@ class CategoryViewSet(ModelViewSet):
     def get_queryset(self):
         queryset = Category.objects
 
-        if self.action in ["list", "get"]:
+        if self.action in ["list", "retrieve"]:
             return (
                 queryset.prefetch_related("books")
                 .annotate(
-                    total_items=Count("books"),
+                    total_books=Count("books"),
                 )
                 .all()
             )
@@ -185,15 +187,15 @@ class CategoryViewSet(ModelViewSet):
         return queryset.all()
 
     def get_permissions(self):
-        if self.action in ["list", "retreive"]:
+        if self.action in ["list", "retrieve"]:
             return [AllowAny()]
 
         return [IsAdminUser()]
 
 
 class AuthorViewSet(ModelViewSet):
+    queryset = Author.objects.annotate(total_books=Count("books")).all()
     serializer_class = AuthorSerializer
-    queryset = Author.objects.all()
 
     def get_permissions(self):
         if self.action in ["list", "retrieve"]:

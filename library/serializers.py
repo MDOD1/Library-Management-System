@@ -9,6 +9,7 @@ User = get_user_model()
 
 class MembershipSerializer(serializers.ModelSerializer):
     default = serializers.BooleanField(read_only=True)
+    total_members = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Membership
@@ -19,6 +20,7 @@ class MembershipSerializer(serializers.ModelSerializer):
             "max_loan_duration",
             "fine_rate",
             "cancel_expiration_limit",
+            "total_members",
             "default",
         ]
 
@@ -115,17 +117,26 @@ class EmployeeUpdateSerializer(serializers.ModelSerializer):
 
 
 class CategorySerializer(serializers.ModelSerializer):
-    total_items = serializers.IntegerField(read_only=True)
+    total_books = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Category
-        fields = ["id", "name", "total_items"]
+        fields = ["id", "name", "total_books"]
 
 
 class AuthorSerializer(serializers.ModelSerializer):
+    total_books = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Author
-        fields = ["id", "first_name", "last_name", "bio", "image"]
+        fields = [
+            "id",
+            "first_name",
+            "last_name",
+            "bio",
+            "image",
+            "total_books",
+        ]
 
 
 class BookListSerializer(serializers.ModelSerializer):

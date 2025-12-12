@@ -13,8 +13,10 @@ from .serializers import (
     EmployeeUpdateSerializer,
     CategorySerializer,
     AuthorSerializer,
+    BookSerializer,
+    BookListSerializer,
 )
-from .models import Membership, Reader, Employee, Category, Author
+from .models import Membership, Reader, Employee, Category, Author, Book
 
 # Create your views here.
 
@@ -198,3 +200,19 @@ class AuthorViewSet(ModelViewSet):
             return [AllowAny()]
 
         return [IsAdminUser()]
+
+
+class BookViewSet(ModelViewSet):
+    queryset = Book.objects.select_related("category").prefetch_related("authors").all()
+
+    def get_serializer_class(self):
+        if self.action in ["retrieve", "list"]:
+            return BookListSerializer
+
+        return BookSerializer
+
+    # def get_permissions(self):
+    #     if self.action in ["list", "retrieve"]:
+    #         return [AllowAny()]
+
+    #     return [IsAdminUser()]

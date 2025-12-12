@@ -60,19 +60,35 @@ class Category(models.Model):
     name = models.CharField(max_length=50, unique=True)
 
 
+class Author(models.Model):
+    first_name = models.CharField(max_length=50)
+    last_name = models.CharField(max_length=50)
+    bio = models.TextField()
+    image = models.ImageField(
+        upload_to="library/authors/images",
+        null=True,
+        blank=True,
+    )
+
+
 class Book(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
     number_of_pages = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1)],
     )
-    publisher = models.CharField(max_length=50)
     publication_date = models.DateField()
     category = models.ForeignKey(
         Category,
         on_delete=models.PROTECT,
         related_name="books",
     )
+    authors = models.ManyToManyField(
+        Author,
+        through="BookAuthor",
+        related_name="books",
+    )
+    publisher = models.CharField(max_length=50)
     loan_quantity = models.PositiveSmallIntegerField()
     sell_quantity = models.PositiveSmallIntegerField()
     language = models.CharField(max_length=50)
@@ -99,34 +115,12 @@ class Book(models.Model):
     )
 
 
-class Author(models.Model):
-    first_name = models.CharField(max_length=50)
-    last_name = models.CharField(max_length=50)
-    bio = models.TextField()
-    image = models.ImageField(
-        upload_to="library/authors/images",
-        null=True,
-        blank=True,
-    )
-
-
 class BookAuthor(models.Model):
-    book = models.ForeignKey(
-        Book,
-        on_delete=models.CASCADE,
-        related_name="authors",
-    )
-
-    author = models.ForeignKey(
-        Author,
-        on_delete=models.CASCADE,
-        related_name="books",
-    )
+    book = models.ForeignKey(Book, on_delete=models.CASCADE)
+    author = models.ForeignKey(Author, on_delete=models.CASCADE)
 
     class Meta:
-        unique_together = [
-            ["author", "book"],
-        ]
+        unique_together = [["author", "book"]]
 
 
 class Review(models.Model):

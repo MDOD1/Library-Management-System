@@ -2,7 +2,7 @@ from django.db import transaction
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from core.serializers import UserCreateSerializer, UserUpdateSerializer
-from .models import Membership, Reader, Employee, Category, Author
+from .models import Membership, Reader, Employee, Category, Author, Book
 
 User = get_user_model()
 
@@ -126,3 +126,73 @@ class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
         fields = ["id", "first_name", "last_name", "bio", "image"]
+
+
+class BookListSerializer(serializers.ModelSerializer):
+    authors = AuthorSerializer(many=True)
+    category = CategorySerializer()
+
+    class Meta:
+        model = Book
+        fields = [
+            "id",
+            "title",
+            "description",
+            "number_of_pages",
+            "publisher",
+            "publication_date",
+            "category",
+            "authors",
+            "loan_quantity",
+            "sell_quantity",
+            "language",
+            "isbn10",
+            "isbn13",
+            "edition",
+            "image",
+            "downloadable",
+            "price",
+        ]
+
+
+class BookSerializer(serializers.ModelSerializer):
+    authors = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=Author.objects.all()
+    )
+
+    class Meta:
+        model = Book
+        fields = [
+            "id",
+            "title",
+            "description",
+            "number_of_pages",
+            "publisher",
+            "publication_date",
+            "category",
+            "authors",
+            "loan_quantity",
+            "sell_quantity",
+            "language",
+            "isbn10",
+            "isbn13",
+            "edition",
+            "image",
+            "file",
+            "downloadable",
+            "price",
+        ]
+
+    def validate_authors(self, value):
+        if not value:
+            raise serializers.ValidationError("This field is required.")
+
+        return value
+
+    def validate(self, data):
+        if not self.instance and not data.get("isbn13") and not data.get("isbn10"):
+            raise serializers.ValidationError(
+                {"detail": "you need to provide isnb13 or isbn10"},
+            )
+
+        return data

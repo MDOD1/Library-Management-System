@@ -8,6 +8,7 @@ from django.db.models import Count, OuterRef, Exists, Prefetch
 from django.contrib.auth.hashers import check_password
 from .serializers import (
     BookRetrieveSerializer,
+    FavoriteCreateSerializer,
     MembershipSerializer,
     ReaderSerializer,
     ReaderUpdateSerializer,
@@ -218,7 +219,20 @@ class AuthorViewSet(ModelViewSet):
 
 
 class BookViewSet(ModelViewSet):
+    permission_classes = [IsAdminUser]
+
+    def get_permissions(self):
+        if self.action in ["list", "retrieve"]:
+            return [AllowAny()]
+
+        return super().get_permissions()
+
     def get_queryset(self):
+        queryset = Book.objects
+
+        if self.action == "favorite":
+            return queryset.all()
+
         queryset = Book.objects.select_related(
             "category",
         ).prefetch_related("authors")
@@ -249,11 +263,20 @@ class BookViewSet(ModelViewSet):
 
         return BookSerializer
 
-    def get_permissions(self):
-        if self.action in ["list", "retrieve"]:
-            return [AllowAny()]
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
+    def favorite(self, request, pk=None):
+        self.get_object()
 
-        return [IsAdminUser()]
+        serializer = FavoriteCreateSerializer(
+            context={"user_id": self.request.user.id, "book_id": pk}
+        )
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @favorite.mapping.delete
+    def unfavorite(self, request, pk=None):
+        Favorite.objects.filter(reader__user=request.user, book_id=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ReviewViewSet(ModelViewSet):

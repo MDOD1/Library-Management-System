@@ -7,6 +7,7 @@ from core.serializers import (
     UserSimpleSerializer,
 )
 from .models import (
+    Favorite,
     Membership,
     Reader,
     Employee,
@@ -263,3 +264,17 @@ class BookSerializer(serializers.ModelSerializer):
             )
 
         return data
+
+
+class FavoriteCreateSerializer(serializers.Serializer):
+    def save(self, **kwargs):
+        user_id = self.context.get("user_id")
+        book_id = self.context.get("book_id")
+
+        reader = Reader.objects.only("id").filter(user_id=user_id).first()
+
+        favorite, _ = Favorite.objects.get_or_create(
+            reader_id=reader.id, book_id=book_id
+        )
+
+        return favorite

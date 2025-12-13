@@ -4,9 +4,10 @@ from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
-from django.db.models.aggregates import Count
+from django.db.models import Count, OuterRef, Exists, Prefetch
 from django.contrib.auth.hashers import check_password
 from .serializers import (
+    BookRetrieveSerializer,
     MembershipSerializer,
     ReaderSerializer,
     ReaderUpdateSerializer,
@@ -19,7 +20,16 @@ from .serializers import (
     ReviewSerializer,
 )
 from .permissions import IsOwner
-from .models import Membership, Reader, Employee, Category, Author, Book, Review
+from .models import (
+    Membership,
+    Reader,
+    Employee,
+    Category,
+    Author,
+    Book,
+    Review,
+    Favorite,
+)
 
 # Create your views here.
 
@@ -208,19 +218,42 @@ class AuthorViewSet(ModelViewSet):
 
 
 class BookViewSet(ModelViewSet):
-    queryset = Book.objects.select_related("category").prefetch_related("authors").all()
+    def get_queryset(self):
+        queryset = Book.objects.select_related(
+            "category",
+        ).prefetch_related("authors")
+
+        if self.action == "retrieve":
+            queryset = queryset.prefetch_related(
+                Prefetch(
+                    "reviews",
+                    queryset=Review.objects.select_related(
+                        "reader__user", "reader__membership"
+                    ),
+                )
+            )
+
+        user = self.request.user
+
+        if user and user.is_authenticated:
+            favorites = Favorite.objects.filter(reader__user=user, book=OuterRef("pk"))
+            queryset = queryset.annotate(is_favorite=Exists(favorites))
+
+        return queryset.all()
 
     def get_serializer_class(self):
-        if self.action in ["retrieve", "list"]:
+        if self.action == "list":
             return BookListSerializer
+        if self.action == "retrieve":
+            return BookRetrieveSerializer
 
         return BookSerializer
 
-    # def get_permissions(self):
-    #     if self.action in ["list", "retrieve"]:
-    #         return [AllowAny()]
+    def get_permissions(self):
+        if self.action in ["list", "retrieve"]:
+            return [AllowAny()]
 
-    #     return [IsAdminUser()]
+        return [IsAdminUser()]
 
 
 class ReviewViewSet(ModelViewSet):

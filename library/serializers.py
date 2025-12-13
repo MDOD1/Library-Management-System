@@ -1,8 +1,20 @@
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
-from core.serializers import UserCreateSerializer, UserUpdateSerializer
-from .models import Membership, Reader, Employee, Category, Author, Book, Review
+from core.serializers import (
+    UserCreateSerializer,
+    UserUpdateSerializer,
+    UserSimpleSerializer,
+)
+from .models import (
+    Membership,
+    Reader,
+    Employee,
+    Category,
+    Author,
+    Book,
+    Review,
+)
 
 User = get_user_model()
 
@@ -31,6 +43,15 @@ class MembershipSimpleSerializer(MembershipSerializer):
             "id",
             "name",
         ]
+
+
+class ReaderSimpleSerializer(serializers.ModelSerializer):
+    user = UserSimpleSerializer()
+    membership = MembershipSimpleSerializer(read_only=True)
+
+    class Meta:
+        model = Reader
+        fields = ["id", "user", "membership"]
 
 
 class ReaderSerializer(serializers.ModelSerializer):
@@ -139,9 +160,35 @@ class AuthorSerializer(serializers.ModelSerializer):
         ]
 
 
+class ReviewSerializer(serializers.ModelSerializer):
+    reader = ReaderSimpleSerializer(read_only=True)
+
+    class Meta:
+        model = Review
+        fields = ["id", "reader", "description", "date"]
+
+    def create(self, validated_data):
+        user_id = self.context["user_id"]
+        book_id = self.context["book_id"]
+
+        reader = Reader.objects.only("id").filter(user_id=user_id).first()
+
+        if not reader:
+            raise serializers.ValidationError({"detail": "Reader does not exist!"})
+
+        review, _ = Review.objects.update_or_create(
+            reader_id=reader.id,
+            book_id=book_id,
+            defaults=validated_data,
+        )
+
+        return review
+
+
 class BookListSerializer(serializers.ModelSerializer):
     authors = AuthorSerializer(many=True)
     category = CategorySerializer()
+    is_favorite = serializers.BooleanField(default=False)
 
     class Meta:
         model = Book
@@ -163,7 +210,16 @@ class BookListSerializer(serializers.ModelSerializer):
             "image",
             "downloadable",
             "price",
+            "is_favorite",
         ]
+
+
+class BookRetrieveSerializer(BookListSerializer):
+    reviews = ReviewSerializer(many=True)
+
+    class Meta(BookListSerializer.Meta):
+        model = Book
+        fields = BookListSerializer.Meta.fields + ["reviews"]
 
 
 class BookSerializer(serializers.ModelSerializer):
@@ -207,28 +263,3 @@ class BookSerializer(serializers.ModelSerializer):
             )
 
         return data
-
-
-class ReviewSerializer(serializers.ModelSerializer):
-    reader = ReaderSerializer(read_only=True)
-
-    class Meta:
-        model = Review
-        fields = ["id", "reader", "description", "date"]
-
-    def create(self, validated_data):
-        user_id = self.context["user_id"]
-        book_id = self.context["book_id"]
-
-        reader = Reader.objects.only("id").filter(user_id=user_id).first()
-
-        if not reader:
-            raise serializers.ValidationError({"detail": "Reader does not exist!"})
-
-        review, _ = Review.objects.update_or_create(
-            reader_id=reader.id,
-            book_id=book_id,
-            defaults=validated_data,
-        )
-
-        return review

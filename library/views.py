@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
-from django.db.models import Count, OuterRef, Exists, Prefetch
+from django.db.models import Count, Avg, OuterRef, Exists, Prefetch
 from django.contrib.auth.hashers import check_password
 from .serializers import (
     BookRetrieveSerializer,
@@ -19,6 +19,7 @@ from .serializers import (
     BookSerializer,
     BookListSerializer,
     ReviewSerializer,
+    RateSerializer,
 )
 from .permissions import IsOwner
 from .models import (
@@ -228,14 +229,16 @@ class BookViewSet(ModelViewSet):
         return super().get_permissions()
 
     def get_queryset(self):
-        queryset = Book.objects
+        queryset = Book.objects.all()
 
-        if self.action == "favorite":
-            return queryset.all()
+        if self.action in ["favorite", "rate"]:
+            return queryset
 
-        queryset = Book.objects.select_related(
-            "category",
-        ).prefetch_related("authors")
+        queryset = (
+            Book.objects.select_related("category")
+            .prefetch_related("authors")
+            .annotate(average_rating=Avg("rates__rate_value"))
+        )
 
         if self.action == "retrieve":
             queryset = queryset.prefetch_related(
@@ -253,7 +256,7 @@ class BookViewSet(ModelViewSet):
             favorites = Favorite.objects.filter(reader__user=user, book=OuterRef("pk"))
             queryset = queryset.annotate(is_favorite=Exists(favorites))
 
-        return queryset.all()
+        return queryset
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -277,6 +280,22 @@ class BookViewSet(ModelViewSet):
     def unfavorite(self, request, pk=None):
         Favorite.objects.filter(reader__user=request.user, book_id=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["POST"], permission_classes=[IsAuthenticated])
+    def rate(self, request, pk=None):
+        self.get_object()
+
+        serializer = RateSerializer(
+            data=request.data,
+            context={"user_id": self.request.user.id, "book_id": pk},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class ReviewViewSet(ModelViewSet):

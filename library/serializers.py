@@ -8,6 +8,7 @@ from core.serializers import (
 )
 from .models import (
     Favorite,
+    Fine,
     Loan,
     Membership,
     Rate,
@@ -16,6 +17,7 @@ from .models import (
     Category,
     Author,
     Book,
+    Reservation,
     Review,
 )
 
@@ -392,7 +394,94 @@ class LoanCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         book: Book = validated_data["book"]
 
-        book.loan_quantity -= 1
-        book.save(update_fields=["loan_quantity"])
+        book.decrement_loan_quantity()
 
         return super().create(validated_data)
+
+
+class LoanCancelSerializer(serializers.Serializer):
+    def validate(self, data):
+        if self.instance.status != Loan.LoanStatus.PENDING:
+            raise serializers.ValidationError(
+                {"detail": "Only pending loans can be canceled."}
+            )
+
+        return data
+
+    @transaction.atomic
+    def save(self, **kwargs):
+        loan: Loan = self.instance
+
+        loan.cancel()
+
+        reservation = (
+            Reservation.objects.filter(
+                book_id=loan.book.id,
+                status=Reservation.ReservationStatus.PENDING,
+            )
+            .order_by("reserve_date")
+            .first()
+        )
+
+        if reservation:
+            reservation.ready()
+        else:
+            loan.book.increment_loan_quantity()
+
+        return loan
+
+
+class LoanCheckOutSerializer(serializers.Serializer):
+    def validate(self, data):
+        if self.instance.status != Loan.LoanStatus.PENDING:
+            raise serializers.ValidationError(
+                {"detail": "Only pending loans can be checked out."}
+            )
+
+        return data
+
+    def save(self, **kwargs):
+        loan: Loan = self.instance
+
+        loan.check_out()
+
+        return loan
+
+
+class LoanCheckInSerializer(serializers.Serializer):
+    def validate(self, data):
+        if self.instance.status != Loan.LoanStatus.CHECKED_OUT:
+            raise serializers.ValidationError(
+                {"detail": "Only checked out loans can be checked in."}
+            )
+
+        return data
+
+    @transaction.atomic
+    def save(self, **kwargs):
+        loan: Loan = self.instance
+
+        loan.check_in()
+
+        if loan.is_overdue():
+            fine_amount = (
+                loan.check_in_date - loan.due_date
+            ).days * loan.reader.membership.fine_rate
+
+            Fine.objects.create(loan=loan, amount=fine_amount)
+
+        reservation = (
+            Reservation.objects.filter(
+                book_id=loan.book.id,
+                status=Reservation.ReservationStatus.PENDING,
+            )
+            .order_by("reserve_date")
+            .first()
+        )
+
+        if reservation:
+            reservation.ready()
+        else:
+            loan.book.increment_loan_quantity()
+
+        return loan

@@ -1,6 +1,9 @@
 from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from datetime import timedelta
 from uuid import uuid4
 from .validators import validate_isbn10, validate_isbn13, validate_rate_value_step
 
@@ -69,7 +72,7 @@ class Reader(models.Model):
             book=book,
             status__in=[
                 Loan.LoanStatus.PENDING,
-                Loan.LoanStatus.CHECKED_IN,
+                Loan.LoanStatus.CHECKED_OUT,
             ],
         ).exists()
 
@@ -161,6 +164,17 @@ class Book(models.Model):
 
     def has_copies_for_sell(self):
         return self.sell_quantity > 0
+
+    def decrement_loan_quantity(self):
+        if self.loan_quantity <= 0:
+            raise ValidationError("No copies available to loan.")
+
+        self.loan_quantity -= 1
+        self.save(update_fields=["loan_quantity"])
+
+    def increment_loan_quantity(self):
+        self.loan_quantity += 1
+        self.save(update_fields=["loan_quantity"])
 
 
 class BookAuthor(models.Model):
@@ -263,6 +277,12 @@ class Reservation(models.Model):
         default=ReservationStatus.PENDING,
     )
 
+    def ready(self):
+        self.status = self.ReservationStatus.READY
+        self.ready_date = timezone.now().date()
+
+        self.save(update_fields=["status", "ready_date"])
+
 
 class Loan(models.Model):
     class LoanStatus(models.TextChoices):
@@ -292,6 +312,29 @@ class Loan(models.Model):
         choices=LoanStatus.choices,
         default=LoanStatus.PENDING,
     )
+
+    def cancel(self):
+        self.status = self.LoanStatus.CANCELLED
+        self.save(update_fields=["status"])
+
+    def check_out(self):
+        self.status = self.LoanStatus.CHECKED_OUT
+        self.check_out_date = timezone.now().date()
+
+        self.due_date = self.check_out_date + timedelta(
+            days=self.reader.membership.max_loan_duration
+        )
+
+        self.save(update_fields=["status", "check_out_date", "due_date"])
+
+    def check_in(self):
+        self.status = self.LoanStatus.CHECKED_IN
+        self.check_in_date = timezone.now().date()
+
+        self.save(update_fields=["status", "check_in_date"])
+
+    def is_overdue(self):
+        return self.check_in_date and self.check_in_date > self.due_date
 
 
 class Fine(models.Model):

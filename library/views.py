@@ -9,6 +9,8 @@ from django.contrib.auth.hashers import check_password
 from .serializers import (
     BookRetrieveSerializer,
     FavoriteCreateSerializer,
+    LoanCreateSerializer,
+    LoanSerializer,
     MembershipSerializer,
     ReaderSerializer,
     ReaderUpdateSerializer,
@@ -23,6 +25,7 @@ from .serializers import (
 )
 from .permissions import IsOwner
 from .models import (
+    Loan,
     Membership,
     Reader,
     Employee,
@@ -338,3 +341,28 @@ class ReviewViewSet(ModelViewSet):
     def perform_create(self, serializer):
         self.check_parent_object()
         return super().perform_create(serializer)
+
+
+class LoanViewSet(ModelViewSet):
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = Loan.objects.select_related(
+            "book", "reader__membership", "reader__user"
+        ).all()
+
+        user = self.request.user
+
+        if not user.is_staff:
+            queryset = queryset.filter(reader__user=user)
+
+        return queryset
+
+    def get_serializer_context(self):
+        return {"user": self.request.user}
+
+    def get_serializer_class(self):
+        if self.action in ["list", "retrieve"]:
+            return LoanSerializer
+
+        return LoanCreateSerializer

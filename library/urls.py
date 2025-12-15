@@ -8,6 +8,7 @@ router.register("employees", views.EmployeeViewSet, basename="employees")
 router.register("categories", views.CategoryViewSet, basename="categories")
 router.register("authors", views.AuthorViewSet, basename="authors")
 router.register("books", views.BookViewSet, basename="books")
+router.register("loans", views.LoanViewSet, basename="loans")
 
 book_router = NestedDefaultRouter(router, "books", lookup="book")
 book_router.register("reviews", views.ReviewViewSet, basename="book-reviews")

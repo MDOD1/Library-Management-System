@@ -8,6 +8,7 @@ from core.serializers import (
 )
 from .models import (
     Favorite,
+    Loan,
     Membership,
     Rate,
     Reader,
@@ -187,6 +188,12 @@ class ReviewSerializer(serializers.ModelSerializer):
         return review
 
 
+class BookSimpleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Book
+        fields = ["id", "title", "image", "price"]
+
+
 class BookListSerializer(serializers.ModelSerializer):
     authors = AuthorSerializer(many=True)
     category = CategorySerializer()
@@ -301,3 +308,91 @@ class RateSerializer(serializers.ModelSerializer):
         )
 
         return rate
+
+
+class LoanSerializer(serializers.ModelSerializer):
+    reader = ReaderSimpleSerializer()
+    book = BookSimpleSerializer()
+
+    class Meta:
+        model = Loan
+        fields = [
+            "id",
+            "reader",
+            "book",
+            "register_date",
+            "check_out_date",
+            "due_date",
+            "check_in_date",
+            "status",
+        ]
+
+
+class LoanCreateSerializer(serializers.ModelSerializer):
+    reader = serializers.PrimaryKeyRelatedField(
+        queryset=Reader.objects.select_related("membership").all()
+    )
+
+    class Meta:
+        model = Loan
+        fields = ["id", "reader", "book"]
+
+    def get_fields(self):
+        fields = super().get_fields()
+        user = self.context.get("user")
+
+        if not user.is_staff:
+            fields["reader"].read_only = True
+
+        return fields
+
+    def validate(self, data):
+        reader = data.get("reader")
+        book = data["book"]
+
+        if not reader:
+            reader = Reader.objects.select_related("membership").get(
+                user=self.context["user"],
+            )
+
+            data["reader"] = reader
+
+        if not book.has_copies_for_loan():
+            raise serializers.ValidationError(
+                {"detail": "There is no copy to loan."},
+            )
+
+        if reader.has_unpaid_fines():
+            raise serializers.ValidationError(
+                {"detail": "This reader has fines that must be paid first."}
+            )
+
+        if reader.has_active_loan_for_book(book):
+            raise serializers.ValidationError(
+                {"detail": "This reader has already an active loan for this book."}
+            )
+
+        if reader.has_active_reservation_for_book(book):
+            raise serializers.ValidationError(
+                {
+                    "detail": "This reader has already an active reservation for this book."
+                }
+            )
+
+        if reader.exceeds_loans_limit():
+            raise serializers.ValidationError(
+                {
+                    "detail": "This reader has reached the max number of active loans and reservations."
+                },
+            )
+
+        return data
+
+    @transaction.atomic
+    def create(self, validated_data):
+        book: Book = validated_data["book"]
+
+        book.loan_quantity -= 1
+        book.save(update_fields=["loan_quantity"])
+
+        return super().create(validated_data)

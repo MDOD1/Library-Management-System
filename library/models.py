@@ -46,6 +46,48 @@ class Reader(models.Model):
         ],
     )
 
+    def exceeds_loans_limit(self):
+        total = (
+            self.loans.filter(
+                status__in=[
+                    Loan.LoanStatus.PENDING,
+                    Loan.LoanStatus.CHECKED_IN,
+                ]
+            ).count()
+            + self.reservations.filter(
+                status__in=[
+                    Reservation.ReservationStatus.PENDING,
+                    Reservation.ReservationStatus.READY,
+                ]
+            ).count()
+        )
+
+        return total > self.membership.max_loans
+
+    def has_active_loan_for_book(self, book):
+        return self.loans.filter(
+            book=book,
+            status__in=[
+                Loan.LoanStatus.PENDING,
+                Loan.LoanStatus.CHECKED_IN,
+            ],
+        ).exists()
+
+    def has_active_reservation_for_book(self, book):
+        return self.reservations.filter(
+            book=book,
+            status__in=[
+                Reservation.ReservationStatus.PENDING,
+                Reservation.ReservationStatus.READY,
+            ],
+        ).exists()
+
+    def has_unpaid_fines(self):
+        return Fine.objects.filter(
+            loan__reader=self,
+            payment_date__isnull=True,
+        ).exists()
+
 
 class Employee(models.Model):
     user = models.OneToOneField(
@@ -113,6 +155,12 @@ class Book(models.Model):
         decimal_places=2,
         validators=[MinValueValidator(0.01)],
     )
+
+    def has_copies_for_loan(self):
+        return self.loan_quantity > 0
+
+    def has_copies_for_sell(self):
+        return self.sell_quantity > 0
 
 
 class BookAuthor(models.Model):

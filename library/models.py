@@ -54,7 +54,7 @@ class Reader(models.Model):
             self.loans.filter(
                 status__in=[
                     Loan.LoanStatus.PENDING,
-                    Loan.LoanStatus.CHECKED_IN,
+                    Loan.LoanStatus.CHECKED_OUT,
                 ]
             ).count()
             + self.reservations.filter(
@@ -279,9 +279,23 @@ class Reservation(models.Model):
 
     def ready(self):
         self.status = self.ReservationStatus.READY
-        self.ready_date = timezone.now().date()
+        self.ready_date = timezone.now()
 
         self.save(update_fields=["status", "ready_date"])
+
+    def cancel(self):
+        self.status = self.ReservationStatus.CANCELLED
+        self.save(update_fields=["status"])
+
+    def accept(self):
+        self.status = self.ReservationStatus.DONE
+        self.save(update_fields=["status"])
+
+    def is_active(self):
+        return self.status in [
+            self.ReservationStatus.PENDING,
+            self.ReservationStatus.READY,
+        ]
 
 
 class Loan(models.Model):

@@ -336,6 +336,9 @@ class Loan(models.Model):
     def is_overdue(self):
         return self.check_in_date and self.check_in_date > self.due_date
 
+    def is_active(self):
+        return self.status in [self.LoanStatus.CHECKED_OUT, self.LoanStatus.PENDING]
+
 
 class Fine(models.Model):
     loan = models.OneToOneField(

@@ -399,6 +399,31 @@ class LoanCreateSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
+class LoanUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Loan
+        fields = ["due_date"]
+
+    def validate_due_date(self, due_date):
+        if not due_date:
+            raise serializers.ValidationError("This field is required.")
+
+        if self.instance.due_date and due_date < self.instance.due_date:
+            raise serializers.ValidationError(
+                "The new due date should be greater than the current due date."
+            )
+
+        return due_date
+
+    def validate(self, data):
+        if self.instance.status != Loan.LoanStatus.CHECKED_OUT:
+            raise serializers.ValidationError(
+                {"detail": "The loan should be checked out."}
+            )
+
+        return data
+
+
 class LoanCancelSerializer(serializers.Serializer):
     def validate(self, data):
         if self.instance.status != Loan.LoanStatus.PENDING:

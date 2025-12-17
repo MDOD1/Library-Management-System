@@ -12,6 +12,7 @@ router.register("loans", views.LoanViewSet, basename="loans")
 router.register("reservations", views.ReservationViewSet, basename="reservations")
 router.register("fines", views.FineViewSet, basename="fines")
 router.register("carts", views.CartViewSet, basename="carts")
+router.register("orders", views.OrderViewSet, basename="orders")
 
 book_router = NestedDefaultRouter(router, "books", lookup="book")
 book_router.register("reviews", views.ReviewViewSet, basename="book-reviews")

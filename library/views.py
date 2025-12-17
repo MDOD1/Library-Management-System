@@ -4,6 +4,7 @@ from rest_framework.mixins import (
     CreateModelMixin,
     DestroyModelMixin,
     RetrieveModelMixin,
+    ListModelMixin,
 )
 from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet, GenericViewSet
@@ -24,6 +25,8 @@ from .serializers import (
     LoanSerializer,
     LoanUpdateSerializer,
     MembershipSerializer,
+    OrderCreateSerializer,
+    OrderSerializer,
     ReaderSerializer,
     ReaderUpdateSerializer,
     EmployeeSerializer,
@@ -49,6 +52,7 @@ from .models import (
     Fine,
     Loan,
     Membership,
+    Order,
     Reader,
     Employee,
     Category,
@@ -608,3 +612,52 @@ class CartItemViewSet(ModelViewSet):
     def create(self, request, *args, **kwargs):
         self.check_parent_object()
         return super().create(request, *args, **kwargs)
+
+
+class OrderViewSet(
+    CreateModelMixin,
+    ListModelMixin,
+    RetrieveModelMixin,
+    DestroyModelMixin,
+    GenericViewSet,
+):
+    def get_permissions(self):
+        if self.action == "destroy":
+            return [IsAdminUser()]
+
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        queryset = (
+            Order.objects.prefetch_related("items__book")
+            .select_related("reader__membership", "reader__user")
+            .all()
+        )
+
+        user = self.request.user
+        if not user.is_staff:
+            queryset = queryset.filter(reader__user=user)
+
+        return queryset
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return OrderCreateSerializer
+
+        return OrderSerializer
+
+    def get_serializer_context(self):
+        return {"user": self.request.user}
+
+    def destroy(self, request, *args, **kwargs):
+        order = self.get_object()
+
+        if order.status == Order.OrderStatus.PENDING:
+            return Response(
+                {"detail": "You cannot delete this order."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        self.perform_destroy(order)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)

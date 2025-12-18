@@ -411,6 +411,14 @@ class Order(models.Model):
         default=OrderStatus.PENDING,
     )
 
+    def complete(self):
+        self.status = self.OrderStatus.DONE
+        self.save(update_fields=["status"])
+
+    def cancel(self):
+        self.status = self.OrderStatus.CANCELLED
+        self.save(update_fields=["status"])
+
 
 class OrderItem(models.Model):
     order = models.ForeignKey(

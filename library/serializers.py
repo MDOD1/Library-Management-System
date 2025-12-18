@@ -875,3 +875,66 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         reader.save()
 
         return order
+
+
+class OrderCompleteSerializer(serializers.Serializer):
+    def validate(self, data):
+        if self.instance.status != Order.OrderStatus.PENDING:
+            raise serializers.ValidationError(
+                {"detail": "Only pending orders can be completed."}
+            )
+
+        return data
+
+    def save(self, **kwargs):
+        order: Order = self.instance
+
+        order.complete()
+
+        return order
+
+
+class OrderCancelSerializer(serializers.Serializer):
+    def validate(self, data):
+        order: Order = self.instance
+        reader = order.reader
+
+        if order.status != Order.OrderStatus.PENDING:
+            raise serializers.ValidationError(
+                {"detail": "Only pending orders can be canceled."}
+            )
+
+        elapsed_days = (timezone.now().date() - order.placed_at.date()).days
+
+        if elapsed_days >= reader.membership.cancel_expiration_limit:
+            raise serializers.ValidationError(
+                {"detail": "This action is expired for this order."}
+            )
+
+        return data
+
+    @transaction.atomic
+    def save(self, **kwargs):
+        order: Order = self.instance
+        reader = order.reader
+
+        order.cancel()
+
+        order_items: list[OrderItem] = order.items.all()
+
+        reader.wallet += sum(
+            order_item.unit_price * order_item.quantity for order_item in order_items
+        )
+        reader.save()
+
+        books = []
+
+        for order_item in order_items:
+            library_item = order_item.book
+            library_item.sell_quantity += order_item.quantity
+
+            books.append(library_item)
+
+        Book.objects.bulk_update(books, ["sell_quantity"])
+
+        return order

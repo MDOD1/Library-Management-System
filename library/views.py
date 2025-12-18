@@ -25,6 +25,8 @@ from .serializers import (
     LoanSerializer,
     LoanUpdateSerializer,
     MembershipSerializer,
+    OrderCancelSerializer,
+    OrderCompleteSerializer,
     OrderCreateSerializer,
     OrderSerializer,
     ReaderSerializer,
@@ -622,7 +624,7 @@ class OrderViewSet(
     GenericViewSet,
 ):
     def get_permissions(self):
-        if self.action == "destroy":
+        if self.action in ["destroy", "complete"]:
             return [IsAdminUser()]
 
         return [IsAuthenticated()]
@@ -661,3 +663,27 @@ class OrderViewSet(
         self.perform_destroy(order)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["POST"])
+    def cancel(self, request, pk=None):
+        order = self.get_object()
+
+        serializer = OrderCancelSerializer(instance=order, data={})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            status=status.HTTP_204_NO_CONTENT,
+        )
+
+    @action(detail=True, methods=["POST"])
+    def complete(self, request, pk=None):
+        order = self.get_object()
+
+        serializer = OrderCompleteSerializer(instance=order, data={})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            status=status.HTTP_204_NO_CONTENT,
+        )

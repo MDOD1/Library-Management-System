@@ -86,11 +86,11 @@ WSGI_APPLICATION = "library_management_system.wsgi.application"
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.mysql",
+        "ENGINE": "django.db.backends.postgresql",
         "NAME": "library",
         "HOST": "localhost",
-        "USER": "root",
-        "PASSWORD": "1_ILoveMysql_1",
+        "USER": "postgres",
+        "PASSWORD": "1_postgres_1",
     }
 }
 

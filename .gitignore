@@ -119,3 +119,4 @@ media/
 # other files
 notes/
 collections/
+pyproject.toml

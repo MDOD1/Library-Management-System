@@ -1,5 +1,5 @@
 from django.db import models
-from validators import validate_isbn10, validate_isbn13
+from library.validators import validate_isbn10, validate_isbn13
 
 
 class Request(models.Model):

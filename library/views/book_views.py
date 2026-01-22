@@ -3,6 +3,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
 from django.db.models import Prefetch, Avg, Exists, OuterRef
 from library.serializers import (
     BookListSerializer,
@@ -60,6 +62,10 @@ class BookViewSet(ModelViewSet):
             return BookRetrieveSerializer
 
         return BookSerializer
+
+    @method_decorator(cache_page(60 * 15, key_prefix="book_list"))
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def favorite(self, request, pk=None):

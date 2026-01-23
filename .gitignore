@@ -122,3 +122,4 @@ collections/
 pyproject.toml
 commands.txt
 celerybeat*
+/static/

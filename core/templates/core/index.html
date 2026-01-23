@@ -1,0 +1,42 @@
+{% load static %}
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="{% static 'core/styles.css' %}" />
+    <title>Document</title>
+  </head>
+  <body>
+    <div class="container">
+      <nav>
+        <h1>LibraryMS</h1>
+        <ul>
+          <li><a href="#">Home</a></li>
+          <li><a href="http://127.0.0.1:8000/library/books">Books</a></li>
+          <li><a href="#">Members</a></li>
+          <li><a href="#">Login</a></li>
+        </ul>
+      </nav>
+
+      <section class="hero">
+        <h2>Library Management System</h2>
+        <p>
+          Buy and Borrow books easily with our simple and powerful Library
+          Website
+        </p>
+
+        <div class="buttons">
+          <a href="#" class="btn-primary">Get Started</a>
+          <a href="http://127.0.0.1:8000/library/books" class="btn-secondary"
+            >View Books</a
+          >
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer>&copy; 2026 Library Management System | Built with Django</footer>
+    </div>
+  </body>
+</html>

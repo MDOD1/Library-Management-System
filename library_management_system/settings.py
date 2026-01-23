@@ -10,9 +10,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
+
 from pathlib import Path
 from datetime import timedelta
-import os
+from celery.schedules import crontab
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -159,7 +161,6 @@ DJOSER = {
     },
 }
 
-
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
@@ -169,4 +170,18 @@ CACHES = {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
         },
     }
+}
+
+CELERY_BROKER_URL = "redis://127.0.0.1:6379/1"
+CELERY_TIMEZONE = "Asia/Damascus"
+CELERY_ENABLE_UTC = False
+CELERY_BEAT_SCHEDULE = {
+    "expire-old-pending-loans": {
+        "task": "library.tasks.expire_old_pending_loans",
+        "schedule": crontab(minute=0, hour=0),
+    },
+    "expire-old-ready-reservations": {
+        "task": "library.tasks.expire_old_ready_reservations",
+        "schedule": crontab(minute=0, hour=0),
+    },
 }

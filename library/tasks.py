@@ -36,6 +36,7 @@ def expire_old_pending_loans():
             update_reservation_and_book(loan.book)
 
 
+@shared_task
 def expire_old_ready_reservations():
     cutoff = timezone.now() - timedelta(days=2)
 

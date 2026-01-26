@@ -1,0 +1,62 @@
+name: library-management-system
+services:
+  web:
+    build: .
+    image: django_app
+    container_name: django_app
+    ports:
+      - 8000:8000
+    volumes:
+      - .:/app
+    depends_on:
+      - redis
+      - db
+    env_file:
+      - .env
+  db:
+    image: postgres:18
+    container_name: postgres_db
+    volumes:
+      - postgres_db:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+  redis:
+    image: redis
+    container_name: my-redis-container
+    restart: unless-stopped
+    ports:
+      - 6379:6379
+    volumes:
+      - redis_db:/data
+  celery:
+    image: django_app
+    container_name: celery_container
+    command: celery -A library_management_system worker --loglevel=info
+    volumes:
+      - .:/app
+    depends_on:
+      - web
+      - db  
+      - redis
+  beat:
+    image: django_app
+    container_name: beat-container
+    command: celery -A library_management_system beat --loglevel=info
+    volumes:
+      - .:/app
+    depends_on:
+      - web
+      - redis
+
+volumes:
+  postgres_db:
+  redis_db:
+  

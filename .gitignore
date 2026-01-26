@@ -120,6 +120,6 @@ media/
 notes/
 collections/
 pyproject.toml
-commands.txt
 celerybeat*
 /static/
+temp
